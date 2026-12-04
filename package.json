@@ -1,0 +1,27 @@
+{
+  "name": "bsdk-browser",
+  "version": "0.1.0",
+  "description": "Minimal Electron browser routed through an embedded Tor process",
+  "main": "src/main.js",
+  "author": "",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable",
+    "dist:portable": "electron-builder --win portable",
+    "pack": "electron-builder --dir"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.bsdk.browser",
+    "productName": "bsdk Browser",
+    "directories": { "output": "dist" },
+    "files": ["src/**/*", "package.json"],
+    "extraResources": [{ "from": "resources/tor", "to": "tor" }],
+    "win": { "target": ["portable"], "artifactName": "bsdk-browser-${version}-portable.${ext}" },
+    "portable": { "artifactName": "bsdk-browser-${version}-portable.${ext}" }
+  }
+}
