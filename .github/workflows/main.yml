@@ -1,1 +1,51 @@
-.github/workflows/build-windows.yml
+name: Build bsdk Browser (Windows portable)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download official Tor Expert Bundle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '16.0.3'
+          $url = "https://dist.torproject.org/torbrowser/$version/tor-expert-bundle-windows-x86_64-$version.tar.gz"
+          New-Item -ItemType Directory -Force -Path 'resources/tor' | Out-Null
+          Invoke-WebRequest -Uri $url -OutFile 'tor-expert-bundle.tar.gz'
+          tar -xzf 'tor-expert-bundle.tar.gz' -C 'resources/tor'
+          $tor = Get-ChildItem -Path 'resources/tor' -Filter 'tor.exe' -Recurse | Select-Object -First 1
+          if (-not $tor) { throw 'tor.exe was not found in the official Expert Bundle archive.' }
+          $geoip = Get-ChildItem -Path 'resources/tor' -Filter 'geoip' -Recurse | Select-Object -First 1
+          if (-not $geoip) { throw 'geoip data file was not found in the Tor Expert Bundle.' }
+          Write-Host "Tor executable: $($tor.FullName)"
+
+      - name: Install npm dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build single-file portable executable
+        run: npm run dist:portable
+
+      - name: Upload portable executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: bsdk-browser-windows-portable
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
