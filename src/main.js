@@ -18,8 +18,7 @@ app.commandLine.appendSwitch('no-pings');
 const SOCKS_PORT = 9050;
 const CONTROL_PORT = 9051;
 const TOOLBAR_HEIGHT = 112;
-let win, pageView, torProcess, torReady = false, closing = false, lastNewnym = 0;
-const browserSession = session.fromPartition('bsdk-private', { cache: false });
+let win, pageView, browserSession, torProcess, torReady = false, closing = false, lastNewnym = 0;
 
 function torRoot() {
   return app.isPackaged ? path.join(process.resourcesPath, 'tor') : path.join(__dirname, '..', 'resources', 'tor');
@@ -127,7 +126,7 @@ async function startTor() {
     };
     torProcess.stdout.on('data', onData); torProcess.stderr.on('data', onData);
     torProcess.once('error', e => { if (!settled) { settled = true; clearTimeout(timer); reject(e); } });
-    torProcess.once('exit', code => { torReady = false; if (!closing) { browserSession.closeAllConnections().catch(() => {}); sendStatus('disconnected', `Tor stopped (exit ${code})`); if (!settled) { settled = true; clearTimeout(timer); reject(new Error('Tor exited before connecting')); } } });
+    torProcess.once('exit', code => { torReady = false; if (!closing) { browserSession?.closeAllConnections().catch(() => {}); sendStatus('disconnected', `Tor stopped (exit ${code})`); if (!settled) { settled = true; clearTimeout(timer); reject(new Error('Tor exited before connecting')); } } });
   });
 }
 
@@ -179,6 +178,7 @@ ipcMain.handle('new-identity', async () => {
 ipcMain.handle('get-state', () => ({ torReady }));
 
 app.whenReady().then(async () => {
+  browserSession = session.fromPartition('bsdk-private', { cache: false });
   // Install the proxy before creating/loading any remote web contents. No DIRECT fallback is configured.
   await browserSession.setProxy({ proxyRules: `socks5://127.0.0.1:${SOCKS_PORT}`, proxyBypassRules: '<-loopback>' });
   await browserSession.closeAllConnections();
@@ -191,6 +191,13 @@ app.whenReady().then(async () => {
   createWindow();
   try { await startTor(); }
   catch (e) { torReady = false; sendStatus('disconnected', e.message); }
+}).catch(err => {
+  console.error('Failed to initialize application:', err);
+  app.exit(1);
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
 });
 
 app.on('before-quit', async event => {
@@ -198,10 +205,12 @@ app.on('before-quit', async event => {
   closing = true; event.preventDefault(); torReady = false;
   sendStatus('stopping', 'Clearing browsing data…');
   try {
-    await browserSession.clearStorageData();
-    await browserSession.clearCache();
-    await browserSession.clearAuthCache();
-    await browserSession.closeAllConnections();
+    if (browserSession) {
+      await browserSession.clearStorageData();
+      await browserSession.clearCache();
+      await browserSession.clearAuthCache();
+      await browserSession.closeAllConnections();
+    }
   } catch (e) { /* Continue shutdown even if cleanup reports an error. */ }
   if (torProcess && !torProcess.killed) torProcess.kill();
   app.exit(0);
