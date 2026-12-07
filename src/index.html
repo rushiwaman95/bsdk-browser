@@ -6,9 +6,12 @@
 </head>
 <body>
 <header class="toolbar">
-  <div class="topline"><div class="brand"><span class="logo">b</span><span>bsdk</span><small>BROWSER</small></div><div class="tor" id="tor"><span class="dot"></span><span id="torText">Starting Tor…</span></div><button id="newIdentity" class="identity" title="Request a new Tor circuit">New identity</button></div>
-  <div class="navline"><button id="back" class="nav" aria-label="Back">←</button><button id="forward" class="nav" aria-label="Forward">→</button><button id="reload" class="nav" aria-label="Reload">↻</button><form id="addressForm"><span class="lock">♧</span><input id="address" type="text" placeholder="Search or enter website address" autocomplete="off" spellcheck="false"><button type="submit" id="go">Go</button></form></div>
-  <div class="message" id="message">Traffic is blocked until Tor finishes connecting.</div>
+  <button id="back" class="nav" aria-label="Back" title="Back" disabled>←</button>
+  <button id="forward" class="nav" aria-label="Forward" title="Forward" disabled>→</button>
+  <button id="reload" class="nav" aria-label="Reload" title="Reload">↻</button>
+  <form id="addressForm">
+    <input id="address" type="text" placeholder="Starting Tor…" autocomplete="off" spellcheck="false">
+  </form>
 </header>
 <script src="renderer.js"></script>
 </body></html>

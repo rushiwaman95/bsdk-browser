@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, WebContentsView, ipcMain, session } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const net = require('node:net');
@@ -17,7 +17,7 @@ app.commandLine.appendSwitch('no-pings');
 
 const SOCKS_PORT = 9050;
 const CONTROL_PORT = 9051;
-const TOOLBAR_HEIGHT = 112;
+const TOOLBAR_HEIGHT = 52;
 let win, pageView, browserSession, torProcess, torReady = false, closing = false, lastNewnym = 0;
 
 function torRoot() {
@@ -146,12 +146,17 @@ function layoutPage() {
 async function navigate(raw) {
   if (!torReady) throw new Error('Tor is not connected. Browsing is blocked.');
   const url = normalizeAddress(raw);
-  await pageView.webContents.loadURL(url);
-  return { url: pageView.webContents.getURL(), title: pageView.webContents.getTitle() };
+  try {
+    await pageView.webContents.loadURL(url);
+  } catch (err) {
+    if (err?.code !== 'ERR_ABORTED' && err?.errno !== -3) throw err;
+  }
+  return { url: pageView.webContents.getURL() || url, title: pageView.webContents.getTitle() };
 }
 
 function createWindow() {
-  win = new BrowserWindow({ width: 1280, height: 850, minWidth: 760, minHeight: 560, backgroundColor: '#10131a', title: 'bsdk Browser', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  win = new BrowserWindow({ width: 1280, height: 850, minWidth: 760, minHeight: 560, autoHideMenuBar: true, backgroundColor: '#10131a', title: 'bsdk Browser', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  win.removeMenu();
   win.loadFile(path.join(__dirname, 'index.html'));
   pageView = new WebContentsView({ webPreferences: { session: browserSession, contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: true, webSecurity: true, allowRunningInsecureContent: false, webviewTag: false } });
   win.contentView.addChildView(pageView); layoutPage();
@@ -161,7 +166,7 @@ function createWindow() {
   pageView.webContents.on('will-attach-webview', e => e.preventDefault());
   pageView.webContents.on('did-navigate', (_e, url) => win?.webContents.send('page-state', { url, title: pageView.webContents.getTitle(), canGoBack: pageView.webContents.canGoBack(), canGoForward: pageView.webContents.canGoForward() }));
   pageView.webContents.on('did-navigate-in-page', (_e, url) => win?.webContents.send('page-state', { url, title: pageView.webContents.getTitle(), canGoBack: pageView.webContents.canGoBack(), canGoForward: pageView.webContents.canGoForward() }));
-  pageView.webContents.on('did-fail-load', (_e, code, description, url, isMainFrame) => { if (isMainFrame) win?.webContents.send('navigation-error', { code, description, url }); });
+  pageView.webContents.on('did-fail-load', (_e, code, description, url, isMainFrame) => { if (isMainFrame && code !== -3) win?.webContents.send('navigation-error', { code, description, url }); });
 }
 
 ipcMain.handle('navigate', async (_e, url) => navigate(url));
@@ -178,6 +183,7 @@ ipcMain.handle('new-identity', async () => {
 ipcMain.handle('get-state', () => ({ torReady }));
 
 app.whenReady().then(async () => {
+  Menu.setApplicationMenu(null);
   browserSession = session.fromPartition('bsdk-private', { cache: false });
   // Install the proxy before creating/loading any remote web contents. No DIRECT fallback is configured.
   await browserSession.setProxy({ proxyRules: `socks5://127.0.0.1:${SOCKS_PORT}`, proxyBypassRules: '<-loopback>' });
