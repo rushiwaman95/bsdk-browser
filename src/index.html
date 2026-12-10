@@ -1,17 +1,61 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:;">
-<meta name="viewport" content="width=device-width, initial-scale=1.0"><title>bsdk Browser</title><link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:;">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>bsdk Browser</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="toolbar">
-  <button id="back" class="nav" aria-label="Back" title="Back" disabled>←</button>
-  <button id="forward" class="nav" aria-label="Forward" title="Forward" disabled>→</button>
-  <button id="reload" class="nav" aria-label="Reload" title="Reload">↻</button>
-  <form id="addressForm">
-    <input id="address" type="text" placeholder="Starting Tor…" autocomplete="off" spellcheck="false">
-  </form>
-</header>
-<script src="renderer.js"></script>
-</body></html>
+  <div class="browser-frame">
+    <div class="tab-strip">
+      <div class="tab active" title="Current tab">
+        <img class="tab-logo" src="assets/logo-placeholder.svg" alt="">
+        <span id="tabTitle">New tab</span>
+        <button class="tab-close" aria-label="Close tab" title="Close tab">×</button>
+      </div>
+      <button class="new-tab" title="New tab" aria-label="New tab" disabled>+</button>
+      <div class="window-actions" aria-hidden="true"><span>—</span><span>□</span><span>×</span></div>
+    </div>
+
+    <div class="toolbar">
+      <div class="nav-group">
+        <button id="back" class="icon-button" aria-label="Back" title="Back" disabled>‹</button>
+        <button id="forward" class="icon-button" aria-label="Forward" title="Forward" disabled>›</button>
+        <button id="reload" class="icon-button" aria-label="Reload" title="Reload" disabled>↻</button>
+      </div>
+      <form id="addressForm" class="omnibox">
+        <span class="site-indicator" aria-hidden="true">◉</span>
+        <input id="address" type="text" placeholder="Starting Tor…" autocomplete="off" spellcheck="false" aria-label="Search or enter address">
+        <button class="bookmark-star" type="button" title="Bookmark this page" aria-label="Bookmark this page">☆</button>
+      </form>
+      <button id="newIdentity" class="identity-button" title="Request a new Tor circuit" disabled>
+        <span class="identity-dot"></span><span>New identity</span>
+      </button>
+      <div class="menu-wrap">
+        <button id="menuButton" class="icon-button menu-button" aria-label="More options" title="Customize and control bsdk Browser">⋮</button>
+        <div id="browserMenu" class="browser-menu" hidden>
+          <button data-action="new-identity">New Tor identity</button>
+          <div class="menu-separator"></div>
+          <button data-action="home">Home</button>
+          <button data-action="bookmarks">Show bookmarks bar</button>
+          <div class="menu-separator"></div>
+          <button data-action="about">About bsdk Browser</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="bookmarks-bar" id="bookmarksBar">
+      <span class="bookmark-folder">▣</span>
+      <a href="#" data-url="https://duckduckgo.com/">DuckDuckGo</a>
+      <a href="#" data-url="https://www.wikipedia.org/">Wikipedia</a>
+      <a href="#" data-url="https://www.torproject.org/">Tor Project</a>
+      <span class="bookmark-hint">Bookmarks bar</span>
+    </div>
+
+    <div class="status-line" id="statusLine"><span class="status-dot"></span><span id="statusText">Starting embedded Tor… browsing is blocked until connected.</span></div>
+  </div>
+  <script src="renderer.js"></script>
+</body>
+</html>
