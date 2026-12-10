@@ -4,7 +4,8 @@ name: Build bsdk Browser (Windows portable)
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -14,15 +15,17 @@ jobs:
     runs-on: windows-latest
 
     steps:
+      # 1. Checkout repository
       - name: Check out source
         uses: actions/checkout@v4
 
+      # 2. Setup Node.js
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
+      # 3. Download official Tor Expert Bundle
       - name: Download official Tor Expert Bundle
         shell: pwsh
         run: |
@@ -36,13 +39,13 @@ jobs:
 
           Write-Host "Downloading Tor Expert Bundle $version"
 
-          Invoke-WebRequest `
-            -Uri $url `
-            -OutFile $file
+          Invoke-WebRequest -Uri $url -OutFile $file
 
           if (!(Test-Path $file)) {
             throw "Tor archive download failed."
           }
+
+          Write-Host "Extracting Tor Expert Bundle..."
 
           tar -xzf $file -C 'resources/tor'
 
@@ -57,11 +60,11 @@ jobs:
             Select-Object -First 1
 
           if (!$tor) {
-            throw "tor.exe not found."
+            throw "tor.exe not found in the downloaded archive."
           }
 
           if (!$geoip) {
-            throw "geoip data file not found."
+            throw "GeoIP data file not found."
           }
 
           Write-Host "Tor executable: $($tor.FullName)"
@@ -69,12 +72,42 @@ jobs:
 
           Remove-Item $file -Force
 
+      # 4. Install project dependencies
       - name: Install npm dependencies
         run: npm install --no-audit --no-fund
 
+      # 5. Verify npm build script
+      - name: Verify build configuration
+        shell: pwsh
+        run: |
+          $package = Get-Content package.json -Raw | ConvertFrom-Json
+
+          if (!$package.scripts.'dist:portable') {
+            throw "Missing npm script: dist:portable in package.json"
+          }
+
+          Write-Host "Portable build script found."
+
+      # 6. Build portable Windows executable
       - name: Build single-file portable executable
         run: npm run dist:portable
 
+      # 7. Verify generated executable
+      - name: Verify portable executable
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem 'dist' -Filter '*.exe' -ErrorAction SilentlyContinue
+
+          if (!$exe) {
+            throw "No portable EXE found in dist folder."
+          }
+
+          $exe | ForEach-Object {
+            Write-Host "Generated: $($_.FullName)"
+            Write-Host "Size: $([math]::Round($_.Length / 1MB, 2)) MB"
+          }
+
+      # 8. Upload executable
       - name: Upload portable executable
         uses: actions/upload-artifact@v4
         with:
