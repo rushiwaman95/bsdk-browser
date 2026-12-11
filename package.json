@@ -1,28 +1,19 @@
 {
-  "name": "Chrome-browser",
+  "name": "browser-app",
   "version": "0.1.0",
-  "description": "Chrome Browser",
+  "description": "Browser",
   "main": "src/main.js",
   "author": "",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable",
-    "dist:portable": "electron-builder --win portable",
-    "pack": "electron-builder --dir"
+    "icons": "node scripts/make-icon.js",
+    "dist": "electron-builder --config electron-builder.config.js --win portable",
+    "dist:portable": "electron-builder --config electron-builder.config.js --win portable",
+    "pack": "electron-builder --config electron-builder.config.js --dir"
   },
   "devDependencies": {
     "electron": "^39.0.0",
     "electron-builder": "^26.0.12"
-  },
-  "build": {
-    "appId": "com.Chrome.browser",
-    "productName": "Chrome Browser",
-    "icon": "build/icon.png",
-    "directories": { "output": "dist" },
-    "files": ["src/**/*", "package.json"],
-    "extraResources": [{ "from": "resources/tor", "to": "tor" }],
-        "win": { "icon": "build/icon.png", "target": ["portable"], "artifactName": "Chrome-browser-${version}-portable.${ext}" },
-    "portable": { "artifactName": "Chrome-browser-${version}-portable.${ext}" }
   }
 }
