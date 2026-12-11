@@ -11,6 +11,7 @@ const menuButton = $('menuButton');
 const browserMenu = $('browserMenu');
 const statusText = $('statusText');
 const statusLine = $('statusLine');
+let appName = 'Browser';
 
 function setStatus(state, detail) {
   const ready = state === 'connected';
@@ -27,21 +28,21 @@ form.addEventListener('submit', async event => {
   const value = address.value.trim();
   if (!value) return;
   try {
-    const result = await window.Chrome.navigate(value);
+    const result = await window.chrome.navigate(value);
     if (result?.url) address.value = result.url;
   } catch (error) {
     statusText.textContent = error?.message || 'Navigation failed. Check that Tor is connected.';
   }
 });
 
-back.addEventListener('click', () => window.Chrome.back());
-forward.addEventListener('click', () => window.Chrome.forward());
-reload.addEventListener('click', () => window.Chrome.reload());
+back.addEventListener('click', () => window.chrome.back());
+forward.addEventListener('click', () => window.chrome.forward());
+reload.addEventListener('click', () => window.chrome.reload());
 newIdentity.addEventListener('click', requestNewIdentity);
 
 async function requestNewIdentity() {
   try {
-    const message = await window.Chrome.newIdentity();
+    const message = await window.chrome.newIdentity();
     statusText.textContent = message || 'New Tor circuit requested.';
   } catch (error) {
     statusText.textContent = error?.message || 'Could not request a new Tor circuit.';
@@ -58,30 +59,48 @@ browserMenu.addEventListener('click', event => {
   const action = event.target.closest('button')?.dataset.action;
   if (!action) return;
   if (action === 'new-identity') requestNewIdentity();
-  if (action === 'home') window.Chrome.navigate('https://duckduckgo.com/').catch(() => {});
+  if (action === 'home') window.chrome.navigate('https://duckduckgo.com/').catch(() => {});
   if (action === 'bookmarks') $('bookmarksBar').classList.toggle('hidden');
-  if (action === 'about') statusText.textContent = 'Chrome Browser — Chromium shell routed through embedded Tor. Not Tor Browser.';
+  if (action === 'about') statusText.textContent = `${appName} — Chromium shell routed through embedded Tor. Not Tor Browser.`;
   browserMenu.hidden = true;
 });
 
 document.querySelectorAll('.bookmarks-bar a[data-url]').forEach(link => {
   link.addEventListener('click', event => {
     event.preventDefault();
-    window.Chrome.navigate(link.dataset.url).then(result => { if (result?.url) address.value = result.url; }).catch(error => { statusText.textContent = error?.message || 'Navigation failed.'; });
+    window.chrome.navigate(link.dataset.url).then(result => { if (result?.url) address.value = result.url; }).catch(error => { statusText.textContent = error?.message || 'Navigation failed.'; });
   });
 });
 
 $('tabTitle').textContent = 'New tab';
-window.Chrome.onTorStatus(state => setStatus(state.state, state.detail));
-window.Chrome.onPageState(state => {
+window.chrome.onTorStatus(state => setStatus(state.state, state.detail));
+window.chrome.onPageState(state => {
   address.value = state.url || '';
   const title = state.title || 'New tab';
   $('tabTitle').textContent = title.length > 24 ? `${title.slice(0, 22)}…` : title;
-  document.title = `${title} - Chrome Browser`;
+  document.title = `${title} - ${appName}`;
   back.disabled = !state.canGoBack;
   forward.disabled = !state.canGoForward;
 });
-window.Chrome.onNavigationError(state => {
+window.chrome.onNavigationError(state => {
   statusText.textContent = state.description || 'The page could not be loaded.';
 });
-window.Chrome.getState().then(state => setStatus(state.torReady ? 'connected' : 'starting'));
+window.chrome.getState().then(state => setStatus(state.torReady ? 'connected' : 'starting'));
+
+// Apply the app name (defined once in brand.json) to the UI.
+window.chrome.getBrand().then(name => {
+  appName = name;
+  document.title = name;
+  menuButton.title = `Customize and control ${name}`;
+  $('aboutButton').textContent = `About ${name}`;
+});
+
+// Tell the main process how tall the browser UI really is, so the page view never covers it.
+const frame = document.querySelector('.browser-frame');
+const sendHeight = () => window.chrome.setChromeHeight(frame.offsetHeight);
+new ResizeObserver(sendHeight).observe(frame);
+sendHeight();
+
+// The page view sits above the HTML, so hide it while the ⋮ menu is open.
+new MutationObserver(() => window.chrome.setOverlay(!browserMenu.hidden))
+  .observe(browserMenu, { attributes: true, attributeFilter: ['hidden'] });
