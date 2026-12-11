@@ -22,7 +22,7 @@
     "directories": { "output": "dist" },
     "files": ["src/**/*", "package.json"],
     "extraResources": [{ "from": "resources/tor", "to": "tor" }],
-    "win": { "icon": "build/icon.ico", "target": ["portable"], "artifactName": "Chrome-browser-${version}-portable.${ext}" },
+        "win": { "icon": "build/icon.png", "target": ["portable"], "artifactName": "Chrome-browser-${version}-portable.${ext}" },
     "portable": { "artifactName": "Chrome-browser-${version}-portable.${ext}" }
   }
 }
