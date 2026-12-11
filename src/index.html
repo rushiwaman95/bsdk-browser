@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:;">
@@ -39,6 +39,10 @@
           <div class="menu-separator"></div>
           <button data-action="home">Home</button>
           <button data-action="bookmarks">Show bookmarks bar</button>
+          <div class="menu-separator"></div>
+          <button class="menu-theme" data-action="theme-light" role="menuitemradio" aria-checked="false">Light theme</button>
+          <button class="menu-theme" data-action="theme-dark" role="menuitemradio" aria-checked="false">Dark theme</button>
+          <button class="menu-theme" data-action="theme-system" role="menuitemradio" aria-checked="false">Use device theme</button>
           <div class="menu-separator"></div>
           <button id="aboutButton" data-action="about">About</button>
         </div>
