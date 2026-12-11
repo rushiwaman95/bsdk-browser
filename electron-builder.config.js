@@ -1,6 +1,7 @@
 'use strict';
 const brand = require('./brand.json');
-const artifactName = `${brand.slug}-\${version}-portable.\${ext}`;
+// electron-builder fills in ${productName}, ${version} and ${ext} itself
+const artifactName = '${productName}-${version}-portable.${ext}';
 
 module.exports = {
   appId: brand.appId,
