@@ -1,5 +1,5 @@
 {
-  "name": "Google Chrome",
+  "name": "google-chrome",
   "version": "0.1.0",
   "description": "Browser",
   "main": "src/main.js",
