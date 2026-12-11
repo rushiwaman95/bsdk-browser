@@ -1,4 +1,4 @@
-name: Build Lumen Browser (Windows portable)
+name: Build Windows portable
 
 on:
   workflow_dispatch:
@@ -14,17 +14,14 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      # 1. Checkout repository
       - name: Check out source
         uses: actions/checkout@v4
 
-      # 2. Setup Node.js
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      # 3. Download official Tor Expert Bundle
       - name: Download official Tor Expert Bundle
         shell: pwsh
         run: |
@@ -37,86 +34,50 @@ jobs:
           New-Item -ItemType Directory -Force -Path 'resources/tor' | Out-Null
 
           Write-Host "Downloading Tor Expert Bundle $version"
-
           Invoke-WebRequest -Uri $url -OutFile $file
 
-          if (!(Test-Path $file)) {
-            throw "Tor archive download failed."
-          }
+          if (!(Test-Path $file)) { throw "Tor archive download failed." }
 
           Write-Host "Extracting Tor Expert Bundle..."
-
           tar -xzf $file -C 'resources/tor'
+          if ($LASTEXITCODE -ne 0) { throw "Tor archive extraction failed." }
 
-          if ($LASTEXITCODE -ne 0) {
-            throw "Tor archive extraction failed."
-          }
+          $tor = Get-ChildItem 'resources/tor' -Filter 'tor.exe' -Recurse | Select-Object -First 1
+          $geoip = Get-ChildItem 'resources/tor' -Filter 'geoip' -Recurse | Select-Object -First 1
 
-          $tor = Get-ChildItem 'resources/tor' -Filter 'tor.exe' -Recurse |
-            Select-Object -First 1
-
-          $geoip = Get-ChildItem 'resources/tor' -Filter 'geoip' -Recurse |
-            Select-Object -First 1
-
-          if (!$tor) {
-            throw "tor.exe not found in the downloaded archive."
-          }
-
-          if (!$geoip) {
-            throw "GeoIP data file not found."
-          }
+          if (!$tor) { throw "tor.exe not found in the downloaded archive." }
+          if (!$geoip) { throw "GeoIP data file not found." }
 
           Write-Host "Tor executable: $($tor.FullName)"
           Write-Host "GeoIP file: $($geoip.FullName)"
 
           Remove-Item $file -Force
 
-      # 4. Install project dependencies
       - name: Install npm dependencies
         run: npm install --no-audit --no-fund
 
-      # 5. Generate app icons from src/assets/icon.svg
-      - name: Generate app icons
+      - name: Generate app icons from src/assets/icon.svg
         run: |
           npm install --no-save --no-audit --no-fund sharp
           node scripts/make-icon.js
 
-      # 6. Verify npm build script
-      - name: Verify build configuration
-        shell: pwsh
-        run: |
-          $package = Get-Content package.json -Raw | ConvertFrom-Json
-
-          if (!$package.scripts.'dist:portable') {
-            throw "Missing npm script: dist:portable in package.json"
-          }
-
-          Write-Host "Portable build script found."
-
-      # 7. Build portable Windows executable
       - name: Build single-file portable executable
         run: npm run dist:portable
 
-      # 8. Verify generated executable
       - name: Verify portable executable
         shell: pwsh
         run: |
           $exe = Get-ChildItem 'dist' -Filter '*.exe' -ErrorAction SilentlyContinue
-
-          if (!$exe) {
-            throw "No portable EXE found in dist folder."
-          }
-
+          if (!$exe) { throw "No portable EXE found in dist folder." }
           $exe | ForEach-Object {
             Write-Host "Generated: $($_.FullName)"
             Write-Host "Size: $([math]::Round($_.Length / 1MB, 2)) MB"
           }
 
-      # 9. Upload executable
       - name: Upload portable executable
         uses: actions/upload-artifact@v4
         with:
-          name: lumen-browser-windows-portable
+          name: windows-portable
           path: dist/*.exe
           if-no-files-found: error
           retention-days: 14
