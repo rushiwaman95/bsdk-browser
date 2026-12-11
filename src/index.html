@@ -4,19 +4,18 @@
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:;">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Chrome Browser</title>
+  <title>Browser</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="browser-frame">
     <div class="tab-strip">
       <div class="tab active" title="Current tab">
-        <img class="tab-logo" src="assets/logo-placeholder.png" alt="">
+        <img class="tab-logo" src="assets/icon.svg" alt="">
         <span id="tabTitle">New tab</span>
         <button class="tab-close" aria-label="Close tab" title="Close tab">×</button>
       </div>
       <button class="new-tab" title="New tab" aria-label="New tab" disabled>+</button>
-      <div class="window-actions" aria-hidden="true"><span>—</span><span>□</span><span>×</span></div>
     </div>
 
     <div class="toolbar">
@@ -34,14 +33,14 @@
         <span class="identity-dot"></span><span>New identity</span>
       </button>
       <div class="menu-wrap">
-        <button id="menuButton" class="icon-button menu-button" aria-label="More options" title="Customize and control Chrome Browser">⋮</button>
+        <button id="menuButton" class="icon-button menu-button" aria-label="More options" title="Customize and control">⋮</button>
         <div id="browserMenu" class="browser-menu" hidden>
           <button data-action="new-identity">New Tor identity</button>
           <div class="menu-separator"></div>
           <button data-action="home">Home</button>
           <button data-action="bookmarks">Show bookmarks bar</button>
           <div class="menu-separator"></div>
-          <button data-action="about">About Chrome Browser</button>
+          <button id="aboutButton" data-action="about">About</button>
         </div>
       </div>
     </div>
