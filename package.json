@@ -1,7 +1,7 @@
 {
-  "name": "bsdk-browser",
+  "name": "Chrome-browser",
   "version": "0.1.0",
-  "description": "Minimal Electron browser routed through an embedded Tor process",
+  "description": "Chrome Browser",
   "main": "src/main.js",
   "author": "",
   "license": "MIT",
@@ -16,12 +16,13 @@
     "electron-builder": "^26.0.12"
   },
   "build": {
-    "appId": "com.bsdk.browser",
-    "productName": "bsdk Browser",
+    "appId": "com.Chrome.browser",
+    "productName": "Chrome Browser",
+    "icon": "build/icon.ico",
     "directories": { "output": "dist" },
     "files": ["src/**/*", "package.json"],
     "extraResources": [{ "from": "resources/tor", "to": "tor" }],
-    "win": { "target": ["portable"], "artifactName": "bsdk-browser-${version}-portable.${ext}" },
-    "portable": { "artifactName": "bsdk-browser-${version}-portable.${ext}" }
+    "win": { "icon": "build/icon.ico", "target": ["portable"], "artifactName": "Chrome-browser-${version}-portable.${ext}" },
+    "portable": { "artifactName": "Chrome-browser-${version}-portable.${ext}" }
   }
 }
