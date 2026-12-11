@@ -1,6 +1,6 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
-contextBridge.exposeInMainWorld('bsdk', {
+contextBridge.exposeInMainWorld('Chrome', {
   navigate: url => ipcRenderer.invoke('navigate', url),
   back: () => ipcRenderer.invoke('back'),
   forward: () => ipcRenderer.invoke('forward'),
