@@ -6,9 +6,9 @@ const net = require('node:net');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 
-app.name = 'bsdk Browser';
+app.name = 'Chrome Browser';
 // Keep all profile and Tor state under the current user's LocalAppData; no admin rights needed.
-if (process.env.LOCALAPPDATA) app.setPath('userData', path.join(process.env.LOCALAPPDATA, 'bsdk')); 
+if (process.env.LOCALAPPDATA) app.setPath('userData', path.join(process.env.LOCALAPPDATA, 'Chrome')); 
 app.commandLine.appendSwitch('force-webrtc-ip-handling-policy', 'disable_non_proxied_udp');
 app.commandLine.appendSwitch('disable-quic');
 app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns,AsyncDns,DnsOverHttps');
@@ -155,7 +155,7 @@ async function navigate(raw) {
 }
 
 function createWindow() {
-  win = new BrowserWindow({ width: 1280, height: 850, minWidth: 760, minHeight: 560, autoHideMenuBar: true, backgroundColor: '#10131a', title: 'bsdk Browser', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  win = new BrowserWindow({ width: 1280, height: 850, minWidth: 760, minHeight: 560, autoHideMenuBar: true, backgroundColor: '#10131a', title: 'Chrome Browser', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
   win.removeMenu();
   win.loadFile(path.join(__dirname, 'index.html'));
   pageView = new WebContentsView({ webPreferences: { session: browserSession, contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: true, webSecurity: true, allowRunningInsecureContent: false, webviewTag: false } });
@@ -184,7 +184,7 @@ ipcMain.handle('get-state', () => ({ torReady }));
 
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
-  browserSession = session.fromPartition('bsdk-private', { cache: false });
+  browserSession = session.fromPartition('Chrome-private', { cache: false });
   // Install the proxy before creating/loading any remote web contents. No DIRECT fallback is configured.
   await browserSession.setProxy({ proxyRules: `socks5://127.0.0.1:${SOCKS_PORT}`, proxyBypassRules: '<-loopback>' });
   await browserSession.closeAllConnections();
