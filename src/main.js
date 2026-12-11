@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu, nativeTheme } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const net = require('node:net');
@@ -21,6 +21,33 @@ const CONTROL_PORT = 9051;
 let chromeHeight = 142; // real value is sent by the UI (see renderer.js)
 let win, pageView, browserSession, torProcess, torReady = false, closing = false, lastNewnym = 0;
 
+// ---------- Theme (light / dark / follow device) ----------
+let themeSetting = 'system'; // 'system' | 'light' | 'dark'
+const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
+function loadSettings() {
+  try {
+    const t = JSON.parse(fs.readFileSync(settingsFile(), 'utf8')).theme;
+    if (['system', 'light', 'dark'].includes(t)) themeSetting = t;
+  } catch { /* first run: keep defaults */ }
+}
+function saveSettings() {
+  try {
+    fs.mkdirSync(app.getPath('userData'), { recursive: true });
+    fs.writeFileSync(settingsFile(), JSON.stringify({ theme: themeSetting }));
+  } catch { /* not critical */ }
+}
+const isDark = () => (themeSetting === 'system' ? nativeTheme.shouldUseDarkColors : themeSetting === 'dark');
+const overlayFor = dark => ({ color: dark ? '#202124' : '#dee1e6', symbolColor: dark ? '#e8eaed' : '#3c4043', height: 40 });
+function applyTheme() {
+  if (!win || win.isDestroyed()) return;
+  const dark = isDark();
+  try { win.setBackgroundColor(dark ? '#202124' : '#dee1e6'); } catch { /* ignore */ }
+  try { win.setTitleBarOverlay(overlayFor(dark)); } catch { /* ignore */ }
+  try { pageView?.setBackgroundColor(dark ? '#202124' : '#ffffff'); } catch { /* ignore */ }
+  win.webContents.send('theme', { setting: themeSetting, dark });
+}
+
+// ---------- Tor ----------
 function torRoot() {
   return app.isPackaged ? path.join(process.resourcesPath, 'tor') : path.join(__dirname, '..', 'resources', 'tor');
 }
@@ -118,19 +145,31 @@ async function startTor() {
   return new Promise((resolve, reject) => {
     let settled = false, logBuffer = '';
     torProcess = spawn(torExe, ['-f', torrc], { cwd: torDir, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
-    const timer = setTimeout(() => { if (!settled) { settled = true; reject(new Error('Tor bootstrap timed out after 180 seconds')); } }, 180000);
+    const lastBootstrap = () => (logBuffer.match(/Bootstrapped [^\r\n]*/g) || []).pop() || 'no progress';
+    const timer = setTimeout(() => { if (!settled) { settled = true; reject(new Error(`Tor bootstrap timed out after 180 seconds (${lastBootstrap()})`)); } }, 180000);
     const onData = data => {
       const s = data.toString(); logBuffer = (logBuffer + s).slice(-12000);
       if (!settled && /Bootstrapped 100%/.test(logBuffer)) {
         settled = true; clearTimeout(timer); torReady = true; sendStatus('connected', 'Tor connected'); resolve();
+      } else if (!settled) {
+        sendStatus('starting', `Starting embedded Tor… ${lastBootstrap()}`);
       }
     };
     torProcess.stdout.on('data', onData); torProcess.stderr.on('data', onData);
     torProcess.once('error', e => { if (!settled) { settled = true; clearTimeout(timer); reject(e); } });
-    torProcess.once('exit', code => { torReady = false; if (!closing) { browserSession?.closeAllConnections().catch(() => {}); sendStatus('disconnected', `Tor stopped (exit ${code})`); if (!settled) { settled = true; clearTimeout(timer); reject(new Error('Tor exited before connecting')); } } });
+    torProcess.once('exit', code => {
+      torReady = false;
+      if (closing) return;
+      const lastErr = logBuffer.split(/\r?\n/).filter(l => /\[(err|warn)\]/.test(l)).pop() || '';
+      const msg = `Tor stopped (exit ${code}) ${lastErr}`.trim();
+      browserSession?.closeAllConnections().catch(() => {});
+      sendStatus('disconnected', msg);
+      if (!settled) { settled = true; clearTimeout(timer); reject(new Error(msg)); }
+    });
   });
 }
 
+// ---------- Browser ----------
 function normalizeAddress(input) {
   const value = String(input || '').trim();
   if (!value) throw new Error('Enter a website address.');
@@ -156,19 +195,25 @@ async function navigate(raw) {
 }
 
 function createWindow() {
+  const dark = isDark();
   win = new BrowserWindow({
     width: 1280, height: 850, minWidth: 760, minHeight: 560,
     autoHideMenuBar: true,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#dee1e6', symbolColor: '#3c4043', height: 40 },
-    backgroundColor: '#10131a',
+    titleBarOverlay: overlayFor(dark),
+    backgroundColor: dark ? '#202124' : '#dee1e6',
     title: brand.name,
     icon: path.join(__dirname, 'assets', 'icon.png'),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      additionalArguments: [dark ? '--theme-dark' : '--theme-light'],
+      contextIsolation: true, nodeIntegration: false, sandbox: true
+    }
   });
   win.removeMenu();
   win.loadFile(path.join(__dirname, 'index.html'));
   pageView = new WebContentsView({ webPreferences: { session: browserSession, contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: true, webSecurity: true, allowRunningInsecureContent: false, webviewTag: false } });
+  pageView.setBackgroundColor(dark ? '#202124' : '#ffffff');
   win.contentView.addChildView(pageView); layoutPage();
   win.on('resize', layoutPage);
   win.on('maximize', layoutPage); win.on('unmaximize', layoutPage);
@@ -183,6 +228,11 @@ function createWindow() {
 }
 
 ipcMain.handle('get-brand', () => brand.name);
+ipcMain.handle('get-theme', () => ({ setting: themeSetting, dark: isDark() }));
+ipcMain.handle('set-theme', (_e, setting) => {
+  if (!['system', 'light', 'dark'].includes(setting)) return;
+  themeSetting = setting; saveSettings(); applyTheme();
+});
 ipcMain.on('chrome-height', (_e, h) => {
   const n = Math.round(Number(h));
   if (Number.isFinite(n) && n > 0 && n < 600) { chromeHeight = n; layoutPage(); }
@@ -205,6 +255,8 @@ ipcMain.handle('get-state', () => ({ torReady }));
 
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
+  loadSettings();
+  nativeTheme.on('updated', applyTheme); // follows Windows light/dark when "Use device theme" is selected
   browserSession = session.fromPartition(`${brand.slug}-private`, { cache: false });
   // Install the proxy before creating/loading any remote web contents. No DIRECT fallback is configured.
   await browserSession.setProxy({ proxyRules: `socks5://127.0.0.1:${SOCKS_PORT}`, proxyBypassRules: '<-loopback>' });
