@@ -20,8 +20,6 @@ body { background: var(--chrome-bg); color: var(--text); font: 13px Arial, Helve
 .tab-close { border: 0; border-radius: 50%; width: 22px; height: 22px; background: transparent; color: #5f6368; font-size: 19px; line-height: 18px; cursor: pointer; }
 .tab-close:hover { background: #e8eaed; }
 .new-tab { width: 30px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: #4b5056; font-size: 22px; cursor: default; }
-.window-actions { margin-left: auto; height: 30px; display: flex; align-items: center; gap: 0; color: #5f6368; }
-.window-actions span { width: 42px; text-align: center; font-size: 15px; }
 .toolbar { height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #fff; }
 .nav-group { display: flex; align-items: center; gap: 3px; }
 .icon-button { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: #5f6368; font-size: 23px; cursor: pointer; }
@@ -56,3 +54,7 @@ body { background: var(--chrome-bg); color: var(--text); font: 13px Arial, Helve
 .status-line.is-connected .status-dot { background: #188038; }
 .status-line.is-error .status-dot { background: #d93025; }
 @media (max-width: 760px) { .tab { width: 180px; } .identity-button span:last-child { display: none; } .bookmarks-bar { gap: 12px; } }
+
+/* Tab strip doubles as the title bar */
+.tab-strip { -webkit-app-region: drag; }
+.tab, .new-tab { -webkit-app-region: no-drag; }
