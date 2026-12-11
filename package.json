@@ -1,5 +1,5 @@
 {
-  "name": "google-chrome",
+  "name": "google-app",
   "version": "0.1.0",
   "description": "Browser",
   "main": "src/main.js",
@@ -8,9 +8,9 @@
   "scripts": {
     "start": "electron .",
     "icons": "node scripts/make-icon.js",
-    "dist": "electron-builder --config electron-builder.config.js --win portable",
-    "dist:portable": "electron-builder --config electron-builder.config.js --win portable",
-    "pack": "electron-builder --config electron-builder.config.js --dir"
+    "dist": "node scripts/sync-brand.js && electron-builder --config electron-builder.config.js --win portable",
+    "dist:portable": "node scripts/sync-brand.js && electron-builder --config electron-builder.config.js --win portable",
+    "pack": "node scripts/sync-brand.js && electron-builder --config electron-builder.config.js --dir"
   },
   "devDependencies": {
     "electron": "^39.0.0",
