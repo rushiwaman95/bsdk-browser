@@ -1,19 +1,46 @@
+
 {
-  "name": "google-app",
+  "name": "chrome-browser",
   "version": "0.1.0",
-  "description": "Browser",
+  "description": "Minimal Electron browser routed through an embedded Tor process",
   "main": "src/main.js",
   "author": "",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "icons": "node scripts/make-icon.js",
-    "dist": "node scripts/sync-brand.js && electron-builder --config electron-builder.config.js --win portable",
-    "dist:portable": "node scripts/sync-brand.js && electron-builder --config electron-builder.config.js --win portable",
-    "pack": "node scripts/sync-brand.js && electron-builder --config electron-builder.config.js --dir"
+    "dist": "electron-builder --win portable",
+    "dist:portable": "electron-builder --win portable",
+    "pack": "electron-builder --dir"
   },
   "devDependencies": {
     "electron": "^39.0.0",
     "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.chrome.browser",
+    "productName": "Chrome Browser",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "brand.json",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/tor",
+        "to": "tor"
+      }
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "artifactName": "chrome-browser-${version}-portable.${ext}"
+    },
+    "portable": {
+      "artifactName": "chrome-browser-${version}-portable.${ext}"
+    }
   }
 }
