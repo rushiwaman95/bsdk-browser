@@ -18,7 +18,7 @@
   "build": {
     "appId": "com.Chrome.browser",
     "productName": "Chrome Browser",
-    "icon": "build/icon.ico",
+    "icon": "build/icon.png",
     "directories": { "output": "dist" },
     "files": ["src/**/*", "package.json"],
     "extraResources": [{ "from": "resources/tor", "to": "tor" }],
