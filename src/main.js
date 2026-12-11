@@ -5,10 +5,11 @@ const fs = require('node:fs');
 const net = require('node:net');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
+const brand = require('../brand.json'); // single source of truth for the app name
 
-app.name = 'Chrome Browser';
+app.name = brand.name;
 // Keep all profile and Tor state under the current user's LocalAppData; no admin rights needed.
-if (process.env.LOCALAPPDATA) app.setPath('userData', path.join(process.env.LOCALAPPDATA, 'Chrome')); 
+if (process.env.LOCALAPPDATA) app.setPath('userData', path.join(process.env.LOCALAPPDATA, brand.slug));
 app.commandLine.appendSwitch('force-webrtc-ip-handling-policy', 'disable_non_proxied_udp');
 app.commandLine.appendSwitch('disable-quic');
 app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns,AsyncDns,DnsOverHttps');
@@ -17,7 +18,7 @@ app.commandLine.appendSwitch('no-pings');
 
 const SOCKS_PORT = 9050;
 const CONTROL_PORT = 9051;
-const TOOLBAR_HEIGHT = 52;
+let chromeHeight = 142; // real value is sent by the UI (see renderer.js)
 let win, pageView, browserSession, torProcess, torReady = false, closing = false, lastNewnym = 0;
 
 function torRoot() {
@@ -141,7 +142,7 @@ function normalizeAddress(input) {
 function layoutPage() {
   if (!win || !pageView) return;
   const [width, height] = win.getContentSize();
-  pageView.setBounds({ x: 0, y: TOOLBAR_HEIGHT, width, height: Math.max(0, height - TOOLBAR_HEIGHT) });
+  pageView.setBounds({ x: 0, y: chromeHeight, width, height: Math.max(0, height - chromeHeight) });
 }
 async function navigate(raw) {
   if (!torReady) throw new Error('Tor is not connected. Browsing is blocked.');
@@ -155,20 +156,40 @@ async function navigate(raw) {
 }
 
 function createWindow() {
-  win = new BrowserWindow({ width: 1280, height: 850, minWidth: 760, minHeight: 560, autoHideMenuBar: true, backgroundColor: '#10131a', title: 'Chrome Browser', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  win = new BrowserWindow({
+    width: 1280, height: 850, minWidth: 760, minHeight: 560,
+    autoHideMenuBar: true,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#dee1e6', symbolColor: '#3c4043', height: 40 },
+    backgroundColor: '#10131a',
+    title: brand.name,
+    icon: path.join(__dirname, 'assets', 'icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
   win.removeMenu();
   win.loadFile(path.join(__dirname, 'index.html'));
   pageView = new WebContentsView({ webPreferences: { session: browserSession, contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: true, webSecurity: true, allowRunningInsecureContent: false, webviewTag: false } });
   win.contentView.addChildView(pageView); layoutPage();
   win.on('resize', layoutPage);
+  win.on('maximize', layoutPage); win.on('unmaximize', layoutPage);
+  win.maximize(); // start maximized, like a normal browser (delete this line to start windowed)
   pageView.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   pageView.webContents.on('will-navigate', (event, url) => { if (!/^https?:\/\//i.test(url)) event.preventDefault(); });
   pageView.webContents.on('will-attach-webview', e => e.preventDefault());
-  pageView.webContents.on('did-navigate', (_e, url) => win?.webContents.send('page-state', { url, title: pageView.webContents.getTitle(), canGoBack: pageView.webContents.canGoBack(), canGoForward: pageView.webContents.canGoForward() }));
-  pageView.webContents.on('did-navigate-in-page', (_e, url) => win?.webContents.send('page-state', { url, title: pageView.webContents.getTitle(), canGoBack: pageView.webContents.canGoBack(), canGoForward: pageView.webContents.canGoForward() }));
+  const sendPageState = (_e, url) => win?.webContents.send('page-state', { url, title: pageView.webContents.getTitle(), canGoBack: pageView.webContents.canGoBack(), canGoForward: pageView.webContents.canGoForward() });
+  pageView.webContents.on('did-navigate', sendPageState);
+  pageView.webContents.on('did-navigate-in-page', sendPageState);
   pageView.webContents.on('did-fail-load', (_e, code, description, url, isMainFrame) => { if (isMainFrame && code !== -3) win?.webContents.send('navigation-error', { code, description, url }); });
 }
 
+ipcMain.handle('get-brand', () => brand.name);
+ipcMain.on('chrome-height', (_e, h) => {
+  const n = Math.round(Number(h));
+  if (Number.isFinite(n) && n > 0 && n < 600) { chromeHeight = n; layoutPage(); }
+});
+ipcMain.on('overlay-open', (_e, open) => {
+  if (pageView && !pageView.webContents.isDestroyed()) pageView.setVisible(!open);
+});
 ipcMain.handle('navigate', async (_e, url) => navigate(url));
 ipcMain.handle('back', () => { if (torReady && pageView.webContents.canGoBack()) pageView.webContents.goBack(); });
 ipcMain.handle('forward', () => { if (torReady && pageView.webContents.canGoForward()) pageView.webContents.goForward(); });
@@ -184,7 +205,7 @@ ipcMain.handle('get-state', () => ({ torReady }));
 
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
-  browserSession = session.fromPartition('Chrome-private', { cache: false });
+  browserSession = session.fromPartition(`${brand.slug}-private`, { cache: false });
   // Install the proxy before creating/loading any remote web contents. No DIRECT fallback is configured.
   await browserSession.setProxy({ proxyRules: `socks5://127.0.0.1:${SOCKS_PORT}`, proxyBypassRules: '<-loopback>' });
   await browserSession.closeAllConnections();
