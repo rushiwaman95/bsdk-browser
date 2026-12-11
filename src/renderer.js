@@ -27,21 +27,21 @@ form.addEventListener('submit', async event => {
   const value = address.value.trim();
   if (!value) return;
   try {
-    const result = await window.bsdk.navigate(value);
+    const result = await window.Chrome.navigate(value);
     if (result?.url) address.value = result.url;
   } catch (error) {
     statusText.textContent = error?.message || 'Navigation failed. Check that Tor is connected.';
   }
 });
 
-back.addEventListener('click', () => window.bsdk.back());
-forward.addEventListener('click', () => window.bsdk.forward());
-reload.addEventListener('click', () => window.bsdk.reload());
+back.addEventListener('click', () => window.Chrome.back());
+forward.addEventListener('click', () => window.Chrome.forward());
+reload.addEventListener('click', () => window.Chrome.reload());
 newIdentity.addEventListener('click', requestNewIdentity);
 
 async function requestNewIdentity() {
   try {
-    const message = await window.bsdk.newIdentity();
+    const message = await window.Chrome.newIdentity();
     statusText.textContent = message || 'New Tor circuit requested.';
   } catch (error) {
     statusText.textContent = error?.message || 'Could not request a new Tor circuit.';
@@ -58,30 +58,30 @@ browserMenu.addEventListener('click', event => {
   const action = event.target.closest('button')?.dataset.action;
   if (!action) return;
   if (action === 'new-identity') requestNewIdentity();
-  if (action === 'home') window.bsdk.navigate('https://duckduckgo.com/').catch(() => {});
+  if (action === 'home') window.Chrome.navigate('https://duckduckgo.com/').catch(() => {});
   if (action === 'bookmarks') $('bookmarksBar').classList.toggle('hidden');
-  if (action === 'about') statusText.textContent = 'bsdk Browser — Chromium shell routed through embedded Tor. Not Tor Browser.';
+  if (action === 'about') statusText.textContent = 'Chrome Browser — Chromium shell routed through embedded Tor. Not Tor Browser.';
   browserMenu.hidden = true;
 });
 
 document.querySelectorAll('.bookmarks-bar a[data-url]').forEach(link => {
   link.addEventListener('click', event => {
     event.preventDefault();
-    window.bsdk.navigate(link.dataset.url).then(result => { if (result?.url) address.value = result.url; }).catch(error => { statusText.textContent = error?.message || 'Navigation failed.'; });
+    window.Chrome.navigate(link.dataset.url).then(result => { if (result?.url) address.value = result.url; }).catch(error => { statusText.textContent = error?.message || 'Navigation failed.'; });
   });
 });
 
 $('tabTitle').textContent = 'New tab';
-window.bsdk.onTorStatus(state => setStatus(state.state, state.detail));
-window.bsdk.onPageState(state => {
+window.Chrome.onTorStatus(state => setStatus(state.state, state.detail));
+window.Chrome.onPageState(state => {
   address.value = state.url || '';
   const title = state.title || 'New tab';
   $('tabTitle').textContent = title.length > 24 ? `${title.slice(0, 22)}…` : title;
-  document.title = `${title} - bsdk Browser`;
+  document.title = `${title} - Chrome Browser`;
   back.disabled = !state.canGoBack;
   forward.disabled = !state.canGoForward;
 });
-window.bsdk.onNavigationError(state => {
+window.Chrome.onNavigationError(state => {
   statusText.textContent = state.description || 'The page could not be loaded.';
 });
-window.bsdk.getState().then(state => setStatus(state.torReady ? 'connected' : 'starting'));
+window.Chrome.getState().then(state => setStatus(state.torReady ? 'connected' : 'starting'));
