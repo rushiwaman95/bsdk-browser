@@ -1,106 +1,334 @@
+
 'use strict';
 
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
+
+const api = window.bsdk;
+
+if (!api) {
+  throw new Error('BSdk preload API is unavailable.');
+}
+
 const form = $('addressForm');
 const address = $('address');
 const back = $('back');
 const forward = $('forward');
 const reload = $('reload');
 const newIdentity = $('newIdentity');
+
 const menuButton = $('menuButton');
 const browserMenu = $('browserMenu');
 const statusText = $('statusText');
 const statusLine = $('statusLine');
-let appName = 'Browser';
+const bookmarksBar = $('bookmarksBar');
 
-function setStatus(state, detail) {
-  const ready = state === 'connected';
-  reload.disabled = !ready;
-  newIdentity.disabled = !ready;
-  address.placeholder = ready ? 'Search or enter address' : (detail || (state === 'disconnected' ? 'Tor unavailable' : 'Starting Tor…'));
-  statusText.textContent = detail || (ready ? 'Connected through embedded Tor' : state === 'disconnected' ? 'Tor unavailable — browsing is blocked' : 'Starting embedded Tor… browsing is blocked until connected.');
-  statusLine.classList.toggle('is-connected', ready);
-  statusLine.classList.toggle('is-error', state === 'disconnected');
+let appName = 'bsdk Browser';
+let torConnected = false;
+
+function showMessage(message, isError = false) {
+  statusText.textContent = message;
+  statusLine.classList.toggle('is-error', isError);
 }
 
-form.addEventListener('submit', async event => {
-  event.preventDefault();
-  const value = address.value.trim();
-  if (!value) return;
+function setTorStatus(state, detail = '') {
+  torConnected = state === 'connected';
+
+  reload.disabled = !torConnected;
+  newIdentity.disabled = !torConnected;
+  address.disabled = !torConnected;
+
+  if (state === 'connected') {
+    address.placeholder = 'Search or enter address';
+
+    showMessage(
+      detail || 'Connected through embedded Tor'
+    );
+
+    statusLine.classList.add('is-connected');
+    statusLine.classList.remove('is-error');
+  } else {
+    address.placeholder =
+      detail || 'Starting Tor…';
+
+    showMessage(
+      detail ||
+      (state === 'disconnected'
+        ? 'Tor unavailable — browsing is blocked'
+        : 'Starting embedded Tor… browsing is blocked.')
+    );
+
+    statusLine.classList.remove('is-connected');
+
+    if (state === 'disconnected') {
+      statusLine.classList.add('is-error');
+    }
+  }
+}
+
+async function navigate(url) {
+  if (!torConnected) {
+    showMessage('Tor is not connected. Browsing is blocked.', true);
+    return;
+  }
+
   try {
-    const result = await window.chrome.navigate(value);
-    if (result?.url) address.value = result.url;
+    const result = await api.navigate(url);
+
+    if (result?.url) {
+      address.value = result.url;
+    }
+
+    showMessage('Page navigation requested.');
   } catch (error) {
-    statusText.textContent = error?.message || 'Navigation failed. Check that Tor is connected.';
+    showMessage(
+      error?.message || 'Navigation failed.',
+      true
+    );
+  }
+}
+
+// Address bar
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+
+  const value = address.value.trim();
+
+  if (!value) return;
+
+  await navigate(value);
+});
+
+// Navigation buttons
+back.addEventListener('click', async () => {
+  try {
+    await api.back();
+  } catch (error) {
+    showMessage(error.message, true);
   }
 });
 
-back.addEventListener('click', () => window.chrome.back());
-forward.addEventListener('click', () => window.chrome.forward());
-reload.addEventListener('click', () => window.chrome.reload());
+forward.addEventListener('click', async () => {
+  try {
+    await api.forward();
+  } catch (error) {
+    showMessage(error.message, true);
+  }
+});
+
+reload.addEventListener('click', async () => {
+  try {
+    await api.reload();
+  } catch (error) {
+    showMessage(error.message, true);
+  }
+});
+
+// New Tor identity
+async function requestNewIdentity() {
+  if (!torConnected) return;
+
+  newIdentity.disabled = true;
+  showMessage('Requesting a new Tor circuit…');
+
+  try {
+    const message = await api.newIdentity();
+
+    showMessage(
+      message || 'New Tor circuit requested.'
+    );
+  } catch (error) {
+    showMessage(
+      error?.message || 'Could not request a new Tor circuit.',
+      true
+    );
+  } finally {
+    newIdentity.disabled = !torConnected;
+  }
+
+  browserMenu.hidden = true;
+}
+
 newIdentity.addEventListener('click', requestNewIdentity);
 
-async function requestNewIdentity() {
-  try {
-    const message = await window.chrome.newIdentity();
-    statusText.textContent = message || 'New Tor circuit requested.';
-  } catch (error) {
-    statusText.textContent = error?.message || 'Could not request a new Tor circuit.';
+// Browser menu
+menuButton.addEventListener('click', () => {
+  browserMenu.hidden = !browserMenu.hidden;
+});
+
+document.addEventListener('click', (event) => {
+  if (!event.target.closest('.menu-wrap')) {
+    browserMenu.hidden = true;
   }
+});
+
+browserMenu.addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-action]');
+
+  if (!button) return;
+
+  const action = button.dataset.action;
+
+  switch (action) {
+    case 'new-identity':
+      await requestNewIdentity();
+      return;
+
+    case 'home':
+      await navigate('https://duckduckgo.com/');
+      break;
+
+    case 'bookmarks':
+      bookmarksBar.classList.toggle('hidden');
+      break;
+
+    case 'theme-light':
+      await changeTheme('light');
+      break;
+
+    case 'theme-dark':
+      await changeTheme('dark');
+      break;
+
+    case 'theme-system':
+      await changeTheme('system');
+      break;
+
+    case 'about':
+      showMessage(
+        `${appName} — Chromium routed through embedded Tor. Not Tor Browser.`
+      );
+      break;
+  }
+
   browserMenu.hidden = true;
+});
+
+// Theme settings
+async function changeTheme(theme) {
+  try {
+    await api.setTheme(theme);
+    updateThemeMenu(theme);
+  } catch (error) {
+    showMessage(
+      error?.message || 'Could not change theme.',
+      true
+    );
+  }
 }
 
-menuButton.addEventListener('click', () => { browserMenu.hidden = !browserMenu.hidden; });
-document.addEventListener('click', event => {
-  if (!event.target.closest('.menu-wrap')) browserMenu.hidden = true;
-});
+function updateThemeMenu(theme) {
+  document.querySelectorAll('.menu-theme').forEach((button) => {
+    const selected = button.dataset.action === `theme-${theme}`;
 
-browserMenu.addEventListener('click', event => {
-  const action = event.target.closest('button')?.dataset.action;
-  if (!action) return;
-  if (action === 'new-identity') requestNewIdentity();
-  if (action === 'home') window.chrome.navigate('https://duckduckgo.com/').catch(() => {});
-  if (action === 'bookmarks') $('bookmarksBar').classList.toggle('hidden');
-  if (action === 'about') statusText.textContent = `${appName} — Chromium shell routed through embedded Tor. Not Tor Browser.`;
-  browserMenu.hidden = true;
-});
-
-document.querySelectorAll('.bookmarks-bar a[data-url]').forEach(link => {
-  link.addEventListener('click', event => {
-    event.preventDefault();
-    window.chrome.navigate(link.dataset.url).then(result => { if (result?.url) address.value = result.url; }).catch(error => { statusText.textContent = error?.message || 'Navigation failed.'; });
+    button.setAttribute(
+      'aria-checked',
+      String(selected)
+    );
   });
+}
+
+// Bookmarks
+document.querySelectorAll('.bookmarks-bar a[data-url]')
+  .forEach((link) => {
+    link.addEventListener('click', async (event) => {
+      event.preventDefault();
+      await navigate(link.dataset.url);
+    });
+  });
+
+// Tor status updates
+api.onTorStatus((data) => {
+  setTorStatus(data.state, data.detail);
 });
 
-$('tabTitle').textContent = 'New tab';
-window.chrome.onTorStatus(state => setStatus(state.state, state.detail));
-window.chrome.onPageState(state => {
+// Page navigation updates
+api.onPageState((state) => {
   address.value = state.url || '';
+
   const title = state.title || 'New tab';
-  $('tabTitle').textContent = title.length > 24 ? `${title.slice(0, 22)}…` : title;
+
+  $('tabTitle').textContent =
+    title.length > 24
+      ? `${title.slice(0, 22)}…`
+      : title;
+
   document.title = `${title} - ${appName}`;
+
   back.disabled = !state.canGoBack;
   forward.disabled = !state.canGoForward;
 });
-window.chrome.onNavigationError(state => {
-  statusText.textContent = state.description || 'The page could not be loaded.';
-});
-window.chrome.getState().then(state => setStatus(state.torReady ? 'connected' : 'starting'));
 
-// Apply the app name (defined once in brand.json) to the UI.
-window.chrome.getBrand().then(name => {
-  appName = name;
-  document.title = name;
-  menuButton.title = `Customize and control ${name}`;
-  $('aboutButton').textContent = `About ${name}`;
+// Navigation failures
+api.onNavigationError((data) => {
+  showMessage(
+    `Navigation failed: ${data.description || 'Unknown error'}`,
+    true
+  );
 });
 
-// Tell the main process how tall the browser UI really is, so the page view never covers it.
+// Theme updates
+api.onTheme((theme) => {
+  document.documentElement.dataset.theme =
+    theme.dark ? 'dark' : 'light';
+
+  updateThemeMenu(theme.setting);
+});
+
+// Application initialization
+async function initialize() {
+  try {
+    const [brand, theme, state] = await Promise.all([
+      api.getBrand(),
+      api.getTheme(),
+      api.getState()
+    ]);
+
+    appName = brand || appName;
+
+    document.title = appName;
+    menuButton.title = `Customize and control ${appName}`;
+
+    $('aboutButton').textContent = `About ${appName}`;
+
+    document.documentElement.dataset.theme =
+      theme.dark ? 'dark' : 'light';
+
+    updateThemeMenu(theme.setting);
+
+    setTorStatus(
+      state.torReady ? 'connected' : 'starting'
+    );
+  } catch (error) {
+    setTorStatus(
+      'disconnected',
+      error?.message || 'Browser initialization failed.'
+    );
+  }
+}
+
+// Keep browser page below the toolbar
 const frame = document.querySelector('.browser-frame');
-const sendHeight = () => window.chrome.setChromeHeight(frame.offsetHeight);
-new ResizeObserver(sendHeight).observe(frame);
-sendHeight();
 
-// The page view sits above the HTML, so hide it while the ⋮ menu is open.
-new MutationObserver(() => window.chrome.setOverlay(!browserMenu.hidden))
-  .observe(browserMenu, { attributes: true, attributeFilter: ['hidden'] });
+if (frame && typeof ResizeObserver !== 'undefined') {
+  const observer = new ResizeObserver(() => {
+    api.setChromeHeight(frame.offsetHeight);
+  });
+
+  observer.observe(frame);
+
+  api.setChromeHeight(frame.offsetHeight);
+}
+
+// Hide page view when browser menu is open
+if (browserMenu && typeof MutationObserver !== 'undefined') {
+  const observer = new MutationObserver(() => {
+    api.setOverlay(!browserMenu.hidden);
+  });
+
+  observer.observe(browserMenu, {
+    attributes: true,
+    attributeFilter: ['hidden']
+  });
+}
+
+initialize();
